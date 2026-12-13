@@ -16,6 +16,8 @@
     .brand{font-size:19px;font-weight:900;color:#52816d;letter-spacing:.04em}
     .stars{background:linear-gradient(115deg,#fff2a8,#ffd96a,#fff4bb);border:2px solid #fff9d8;border-radius:999px;padding:10px 17px;font-weight:1000;font-size:20px;color:#80520c;box-shadow:0 3px 0 #e5bd52,0 0 18px #ffdb5c80;transition:transform .2s}
     .stars.burst{animation:scoreburst .7s ease}
+    .sound-toggle{border:0;border-radius:999px;background:#e8f4eb;color:#3c765d;padding:10px 13px;font:inherit;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 3px 0 #cce2d1}
+    .sound-toggle[aria-pressed="false"]{background:#edf0ed;color:#758078;box-shadow:0 3px 0 #dce1dc}
     h1{text-align:center;font-size:clamp(28px,5vw,43px);margin:16px 0 4px;letter-spacing:.03em}
     .subtitle{text-align:center;color:#698078;font-size:18px;margin:0 0 17px}
     .progress-wrap{height:12px;background:#e8eee7;border-radius:99px;overflow:hidden;margin:0 auto 16px;max-width:490px}
@@ -43,7 +45,7 @@
   <main class="scene">
     <div class="sun" aria-hidden="true"></div><div class="cloud" aria-hidden="true">☁️</div>
     <section class="game" aria-label="森林数学冒险游戏">
-      <header class="top"><div class="brand">🌿 森林数学冒险</div><div class="stars" aria-live="polite">⭐ <span id="score">0</span></div></header>
+      <header class="top"><div class="brand">🌿 森林数学冒险</div><div style="display:flex;align-items:center;gap:10px"><button class="sound-toggle" id="soundToggle" type="button" aria-label="关闭奖励声音" aria-pressed="true" onclick="toggleSound()">🔊 音效</button><div class="stars" aria-live="polite">⭐ <span id="score">0</span></div></div></header>
       <h1>帮小动物找答案！</h1>
       <p class="subtitle">想一想，点击正确的数字吧</p>
       <div class="progress-wrap" aria-label="答题进度"><div class="progress" id="progress"></div></div>
@@ -60,8 +62,10 @@
   </main>
   <script>
     const animals=['🐰','🦊','🐻','🐸','🐼','🦁','🐱','🐧'];
-    let score=0, round=0, answer=0, locked=false;
+    let score=0, round=0, answer=0, locked=false, soundOn=true, audioCtx=null;
     const $=id=>document.getElementById(id);
+    function toggleSound(){soundOn=!soundOn;const b=$('soundToggle');b.setAttribute('aria-pressed',String(soundOn));b.setAttribute('aria-label',soundOn?'关闭奖励声音':'开启奖励声音');b.textContent=soundOn?'🔊 音效':'🔇 静音'}
+    function playReward(){if(!soundOn)return;try{const AudioContext=window.AudioContext||window.webkitAudioContext;if(!AudioContext)return;audioCtx=audioCtx||new AudioContext();if(audioCtx.state==='suspended')audioCtx.resume();const now=audioCtx.currentTime;[523.25,659.25,783.99,1046.5].forEach((freq,i)=>{const osc=audioCtx.createOscillator(),gain=audioCtx.createGain(),start=now+i*.105;osc.type='sine';osc.frequency.setValueAtTime(freq,start);gain.gain.setValueAtTime(.0001,start);gain.gain.exponentialRampToValueAtTime(.16,start+.025);gain.gain.exponentialRampToValueAtTime(.0001,start+.27);osc.connect(gain);gain.connect(audioCtx.destination);osc.start(start);osc.stop(start+.29)})}catch(e){}}
     function makeQuestion(){
       locked=false; round++;
       const add=Math.random()<.55, a=Math.floor(Math.random()*6)+1, b=Math.floor(Math.random()*6)+1;
@@ -77,10 +81,11 @@
       $('answers').innerHTML='';
       choices.forEach(n=>{const btn=document.createElement('button');btn.className='answer';btn.textContent=n;btn.setAttribute('aria-label',`答案 ${n}`);btn.onclick=()=>choose(btn,n);$('answers').appendChild(btn)});
     }
-    function choose(btn,n){if(locked)return;if(n===answer){locked=true;score++;$('score').textContent=score;$('message').textContent=['答对啦！真聪明！','太棒了！再收一颗星！','好厉害，你答对啦！'][Math.floor(Math.random()*3)];$('message').style.color='#328459';btn.classList.add('correct');document.querySelectorAll('.answer').forEach(b=>b.disabled=true);sprinkle();$('progress').style.width=`${Math.min(round*10,100)}%`;setTimeout(()=>{if(round>=10){$('play').hidden=true;$('finish').hidden=false}else makeQuestion()},1050)}else{$('message').textContent='差一点点，再试试看！';$('message').style.color='#d17859';btn.classList.add('wrong');setTimeout(()=>btn.classList.remove('wrong'),280)}}
+    function choose(btn,n){if(locked)return;if(n===answer){locked=true;score++;$('score').textContent=score;$('message').textContent=['答对啦！真聪明！','太棒了！再收一颗星！','好厉害，你答对啦！'][Math.floor(Math.random()*3)];$('message').style.color='#328459';btn.classList.add('correct');document.querySelectorAll('.answer').forEach(b=>b.disabled=true);playReward();sprinkle();$('progress').style.width=`${Math.min(round*10,100)}%`;setTimeout(()=>{if(round>=10){$('play').hidden=true;$('finish').hidden=false}else makeQuestion()},1050)}else{$('message').textContent='差一点点，再试试看！';$('message').style.color='#d17859';btn.classList.add('wrong');setTimeout(()=>btn.classList.remove('wrong'),280)}}
     function sprinkle(){const box=$('confetti');const bits=['🌟','✨','🎉','💎','🌈','⭐','🎊','🦋','💫','🌸','🎈','🍭','🌟','✨','🎉','💎','🌈','⭐'];bits.forEach((e,i)=>{const p=document.createElement('i');const angle=(Math.PI*2*i/bits.length)+(Math.random()-.5)*.25;const distance=100+Math.random()*150;p.textContent=e;p.style.left='50%';p.style.top='56%';p.style.setProperty('--dx',`${Math.cos(angle)*distance}px`);p.style.setProperty('--dy',`${Math.sin(angle)*distance-40}px`);p.style.setProperty('--spin',`${Math.random()*160-80}deg`);p.style.animationDelay=`${Math.random()*.12}s`;box.appendChild(p);setTimeout(()=>p.remove(),1300)});const badge=document.querySelector('.stars');badge.classList.remove('burst');void badge.offsetWidth;badge.classList.add('burst')}
     function startGame(){score=0;round=0;$('score').textContent='0';$('play').hidden=false;$('finish').hidden=true;makeQuestion()}
     startGame();
   </script>
 </body>
 </html>
+
